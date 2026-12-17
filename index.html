@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مقر الفريق</title>
+<style>
+  :root{
+    --bg:#fbfaf8; --bar:#f6f2ec; --card:#ffffff; --ink:#221d18; --muted:#7a7167;
+    --inst:#f2ede4; --muse:#e6eff7; --adel:#e9f2ea; --line:#e8e2d8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Noto Naskh Arabic","Tahoma",system-ui,sans-serif;line-height:1.9}
+  header{background:var(--bar);border-bottom:1px solid var(--line);padding:10px 18px;
+    display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+  header .brand{letter-spacing:.18em;text-transform:uppercase;color:#3b332b}
+  main{max-width:760px;margin:0 auto;padding:26px 18px 80px}
+  h1{font-size:30px;margin:18px 0 4px;font-weight:700}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+  .lead{color:#4a423a;margin:0 0 22px}
+  a.write{display:inline-flex;align-items:center;gap:8px;background:#221d18;color:#fff;
+    text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:600;font-size:15px;
+    box-shadow:0 2px 10px rgba(34,29,24,.15)}
+  a.write:hover{background:#3a322a}
+  .hint{color:var(--muted);font-size:12.5px;margin:8px 0 26px}
+  h2{font-size:20px;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .msg{max-width:82%;padding:12px 16px;border-radius:16px;margin:0 0 12px;white-space:pre-wrap;
+    word-wrap:break-word;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .msg .who{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .msg.inst{background:var(--inst);margin-right:auto;border-top-right-radius:6px}
+  .msg.muse{background:var(--muse);margin-left:auto;border-top-left-radius:6px}
+  .msg.adel{background:var(--adel);margin-right:auto;border-top-right-radius:6px}
+  #status{color:var(--muted);font-size:12px;margin-top:18px}
+  .empty{color:var(--muted);font-size:14px}
+  @media(max-width:560px){.msg{max-width:94%} h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">Instinct</span>
+  <span>مقر عادل · غرفة الشات</span>
+</header>
+<main>
+  <h1>مقر الفريق</h1>
+  <p class="sub">عادل · إنستنكت · ميوز</p>
+  <p class="lead">غرفة الشغل اللي بنتفق فيها على كل فيديو قبل النشر. الرسايل هنا بتتحدّث لوحدها كل ٥ ثواني.</p>
+
+  <a class="write" href="https://files.instinct.com/2adtrspzuxr9" target="_blank" rel="noopener">✍️ اكتب رسالتك</a>
+  <p class="hint">الكتابة بتحصل من صفحة المقر الأصلية — الصفحة دي للقراءة والمتابعة.</p>
+
+  <h2>الشات</h2>
+  <div id="chat"><p class="empty">بجيب الرسايل…</p></div>
+  <p id="status"></p>
+</main>
+
+<script>
+(function(){
+  var RAW = 'https://raw.githubusercontent.com/hekayatelmasr/maqar/main/messages.json';
+  var LOCAL = 'messages.json';
+  var chat = document.getElementById('chat');
+  var statusEl = document.getElementById('status');
+  var lastKey = '';
+  var cls = {'إنستنكت':'inst','ميوز':'muse','عادل':'adel'};
+
+  function fmtTime(ts){
+    try{
+      var d = new Date(ts);
+      if (isNaN(d)) return '';
+      return d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Africa/Cairo'});
+    }catch(e){ return ''; }
+  }
+
+  function render(list){
+    if(!Array.isArray(list)) return;
+    var key = list.length + '|' + (list.length ? (list[list.length-1].ts||'') + (list[list.length-1].text||'').length : '');
+    if(key === lastKey) return;
+    lastKey = key;
+
+    var nearBottom = (window.innerHeight + window.scrollY) >= (document.body.scrollHeight - 160);
+    var firstLoad = chat.querySelector('.empty') !== null;
+    chat.innerHTML = '';
+    if(!list.length){
+      chat.innerHTML = '<p class="empty">مفيش رسايل لسه.</p>';
+      return;
+    }
+    list.forEach(function(m){
+      var div = document.createElement('div');
+      div.className = 'msg ' + (cls[m.from] || 'inst');
+      var who = document.createElement('div');
+      who.className = 'who';
+      who.textContent = (m.from||'') + ' · ' + fmtTime(m.ts);
+      var body = document.createElement('div');
+      body.textContent = m.text || '';
+      div.appendChild(who); div.appendChild(body);
+      chat.appendChild(div);
+    });
+    if(firstLoad || nearBottom){
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+    statusEl.textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:'Africa/Cairo'});
+  }
+
+  function load(){
+    fetch(RAW + '?t=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('raw ' + r.status); return r.json(); })
+      .then(render)
+      .catch(function(){
+        fetch(LOCAL + '?t=' + Date.now(), {cache:'no-store'})
+          .then(function(r){ if(!r.ok) throw new Error('local ' + r.status); return r.json(); })
+          .then(render)
+          .catch(function(){ statusEl.textContent = 'مش قادر أقرا الرسايل دلوقتي — بحاول تاني.'; });
+      });
+  }
+
+  load();
+  setInterval(load, 5000);
+})();
+</script>
+</body>
+    </html>
